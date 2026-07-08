@@ -842,6 +842,24 @@ function AdminConsolePageInner() {
     { label: "Verification & Documents", keywords: ["verification", "document", "submit", "upload", "form", "required document", "tax return", "w2", "identity verification"] },
   ]
 
+  const classifyConversationTopic = (text: string) => {
+    const lower = text.toLowerCase()
+    const scoredTopics = TOPIC_DEFINITIONS.map((topic) => {
+      let score = 0
+      for (const keyword of topic.keywords) {
+        if (!lower.includes(keyword)) continue
+        const weight = ["financial aid", "aid application", "apply for aid", "federal aid", "student aid"].includes(keyword) ? 1 : 2
+        score += weight
+      }
+      return { label: topic.label, score }
+    }).filter((topic) => topic.score > 0)
+
+    if (scoredTopics.length === 0) return null
+
+    const best = scoredTopics.sort((a, b) => b.score - a.score)[0]
+    return best.score >= 2 ? best.label : null
+  }
+
   const topTopics = useMemo(() => {
     // Build a combined text blob per conversation from all user questions + answers
     const byConversation = new Map<string, string>()
@@ -850,15 +868,11 @@ function AdminConsolePageInner() {
       byConversation.set(entry.conversationId, `${existing} ${entry.question} ${entry.answer}`)
     }
 
-    // Assign each conversation to the first matching topic (priority order)
     const counts = new Map<string, number>(TOPIC_DEFINITIONS.map((t) => [t.label, 0]))
     for (const text of byConversation.values()) {
-      const lower = text.toLowerCase()
-      for (const topic of TOPIC_DEFINITIONS) {
-        if (topic.keywords.some((kw) => lower.includes(kw))) {
-          counts.set(topic.label, (counts.get(topic.label) ?? 0) + 1)
-          break
-        }
+      const topicLabel = classifyConversationTopic(text)
+      if (topicLabel) {
+        counts.set(topicLabel, (counts.get(topicLabel) ?? 0) + 1)
       }
     }
 
