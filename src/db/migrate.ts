@@ -117,9 +117,14 @@ async function migrate() {
       question TEXT NOT NULL,
       answer TEXT NOT NULL,
       feedback TEXT NOT NULL CHECK (feedback IN ('helpful', 'not-helpful')),
+      reason TEXT,
+      comment TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `
+
+  await sql`ALTER TABLE message_feedback ADD COLUMN IF NOT EXISTS reason TEXT`
+  await sql`ALTER TABLE message_feedback ADD COLUMN IF NOT EXISTS comment TEXT`
 
   await sql`
     CREATE TABLE IF NOT EXISTS typing_states (
